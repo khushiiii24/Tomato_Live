@@ -1,0 +1,12 @@
+[project]
+name = "tomato-live"
+version = "1.0.0"
+requires-python = ">=3.13,<3.14"
+dependencies = ["fastapi==0.136.1", "uvicorn==0.47.0", "PyJWT==2.12.1", "psycopg2-binary==2.9.12", "httpx==0.28.1", "pytest==9.1.1", "vercel-queue==0.11.6",
+  "llama-cpp-python==0.3.19"]
+
+[[tool.vercel.subscribers]]
+entrypoint = "app.subscriber"
+
+[tool.uv.extra-build-variables]
+llama-cpp-python = { CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_AVX512=OFF -DGGML_AVX2=ON -DLLAMA_CURL=OFF", CMAKE_BUILD_PARALLEL_LEVEL = "3" }
