@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tomato Live · Dispatch</title>
+<link rel="stylesheet" href="/dashboard/leaflet.css">
+<link rel="stylesheet" href="/dashboard/studio.css">
+</head><body>
+<header><div class="bar">
+<div class="brand"><svg viewBox="0 0 40 40" width="36" height="36"><path fill="#ef472d" d="M20 10C3 3 -3 21 9 33Q20 42 31 33C43 21 37 3 20 10"/><path d="M20 12Q18 5 24 2" fill="none" stroke="#194f40" stroke-width="3" stroke-linecap="round"/><path fill="#194f40" d="M20 10L10 6 15 12 9 15 18 14 20 20 23 14 31 15 26 11 30 6Z"/></svg>Tomato<span>Live</span></div>
+<nav><a href="#dispatch" class="current">Dispatch</a><a href="#orders">Orders</a></nav>
+<div class="end"><span class="dot" id="connection">Connecting</span><a class="docs" href="/docs" target="_blank" rel="noopener">API docs ↗</a><span class="avatar">TL</span></div>
+</div></header>
+<main id="dispatch">
+<div class="heading"><div><h1>Live dispatch</h1><div id="subtitle">Operations overview</div></div>
+<div class="buttons" id="controls" hidden><button id="auto">▷ Run demo</button><button class="primary" id="new">＋ New order</button></div></div>
+<form id="login" hidden><input type="password" placeholder="Admin JWT" aria-label="Admin token" required><button class="primary">Connect</button></form>
+<div id="notice" role="alert" hidden></div>
+<section id="metrics"></section>
+<div class="workspace">
+<div class="left">
+<section class="card mapcard">
+<div class="cap"><h2>Rider map</h2><div class="legend"><span>Rider</span><span>Pickup</span><span>Drop-off</span></div></div>
+<div id="map"><div id="city" aria-label="Live rider positions and delivery route"></div>
+<div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="reset" aria-label="Recenter map">◎</button></div>
+<span class="mapNote" id="mapNote">Bengaluru · Road routes</span>
+</div></section>
+<section class="card" id="orders"><div class="cap"><h2>Orders <small id="count"></small></h2><select aria-label="Filter orders" id="filter"><option value="all">All orders</option><option value="open">Open</option><option value="closed">Completed</option></select></div>
+<div id="rows"></div></section></div>
+<aside>
+<section class="card"><div class="cap"><h2>Order details</h2><span id="badge"></span></div>
+<div id="detail"></div>
+<div class="actions" hidden id="actions"><button id="step" class="primary"></button><button id="cancel">Cancel order</button></div>
+</section>
+<section class="card" id="help" hidden><div class="cap"><h2>AI support</h2><small id="model">Order assistant</small></div>
+<div class="questions"><button>Where is my order?</button><button>Why is it late?</button></div>
+<form id="ask"><input aria-label="Ask about this order" placeholder="Ask about this order…" maxlength="500" required><button>Ask</button></form><p id="answer" role="status"></p></section>
+</aside></div>
+</main>
+<dialog id="modal"><form id="builder"><div class="cap"><h2>New order</h2><button type="button" id="close" aria-label="Close">×</button></div>
+<label>Meal<select id="item"><option value="meal-1">House meal · ₹250</option><option value="drink-1">Fresh juice · ₹50</option></select></label>
+<label>Quantity<input id="quantity" type="number" min="1" max="10" value="1" required></label>
+<label>Delivery destination<select id="destination"><option value="0">Commercial Street area</option><option value="1">Richmond Town area</option><option value="2">Gandhi Nagar area</option></select></label>
+<button class="primary" type="submit">Place order</button></form></dialog>
+<script src="/dashboard/leaflet.js"></script>
+<script type="module" src="/dashboard/studio.js"></script>
+</body></html>
