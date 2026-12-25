@@ -1,0 +1,10 @@
+.env*
+.venv
+*.log
+.git
+.localdb
+**/__pycache__
+.pytest_cache
+.ruff_cache
+wheelhouse
+render.yaml

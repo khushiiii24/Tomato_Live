@@ -1,0 +1,12 @@
+{
+  "framework": "fastapi",
+  "regions": ["iad1"],
+  "env": {
+    "POSTGIS": "1",
+    "POOL_SIZE": "4",
+    "VERCEL_DISPATCH": "1",
+    "ENABLE_EVAL": "1",
+    "AI_PROVIDER": "qwen",
+    "PUBLIC_DEMO": "1"
+  }
+}
