@@ -1,14 +1,40 @@
 # Tomato Live
 
-An API-first food delivery demo with a durable dispatch worker, signed mock payments, live order streams, support tools and an operator dashboard. [Design and trade-offs](ARCHITECTURE.md) · [AI usage](AI_USAGE.md) · [Verification](TESTING.md)
+[![Integration tests](https://github.com/khushiiii24/Tomato_Live/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/khushiiii24/Tomato_Live/actions/workflows/tests.yml) ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB) [![Hosted on Vercel](https://img.shields.io/badge/Hosted_on-Vercel-black)](https://tomato-live-murex.vercel.app/health)
+
+Tomato Live assigns ready orders to nearby riders, tracks deliveries on a live map and answers customer questions using verified order data.
+
+**[Run the demo](https://tomato-live-murex.vercel.app/dashboard)** · [Swagger API](https://tomato-live-murex.vercel.app/docs) · [Architecture](ARCHITECTURE.md) · [Test results](TESTING.md) · [AI usage](AI_USAGE.md)
+
+## Evaluate Tomato Live in two minutes
+
+1. Open the dashboard and click **Run demo**. No login is required. Keep the tab visible. Reloading creates a new demo session.
+2. Follow the timeline through payment and restaurant acceptance. At `READY`, the dispatch worker offers the order to a nearby rider with available capacity.
+3. After pickup, watch the rider move on the map and the ETA change. Ask **Where is my order?** and compare the answer with the timeline.
+4. Ask **Why is it late?** If there is no verified reason, support should say so. After delivery, ask for the status again.
+5. Use the manual controls to step through another order, or follow the [API walkthrough](#test-access-and-api-walkthrough) with separate customer, restaurant and rider tokens.
+
+**Hosted benchmark.** With 100 simulated riders, all 300 orders were created in 119.59 seconds and delivered in 133.78 seconds including the final deliveries. The 95th percentile from `READY` to rider acceptance was 4.25 seconds. The [database checks](TESTING.md) found no duplicate assignments or overbooked riders in that run.
+
+## Challenge requirements
+
+| Requirement | Implementation | How to verify |
+| --- | --- | --- |
+| M1 · Roles and validation | [JWT and ownership checks](app/main.py) | [API tests](tests/test_api.py) cover permissions and invalid input. |
+| M2 · Order lifecycle | [State rules](app/domain.py) and [order API](app/main.py) | Repeat an order with the same `Idempotency-Key` and confirm the ID stays the same. |
+| M3 · Rider locations | [PostGIS schema](app/schema.sql) and [location filtering](app/worker.py) | The offline test excludes riders silent for 60 seconds. |
+| M4 · Dispatch | [Queue subscriber](app/subscriber.py) and [worker](app/worker.py) | [Parallel tests](tests/test_api.py) check capacity. The [stream probe](scripts/check_stream.py) checks reassignment after 30 seconds. |
+| M5 · Live tracking | [Server-sent events](app/main.py) | Follow the ETA and delivery event in the [tracking probe](scripts/check_stream.py). |
+| M6 · Payments | [Signed webhook](app/main.py) | [Payment tests](tests/test_api.py) cover stale signatures and conflicting replays. |
+| M7 · AI support | [Qwen](app/qwen.py) and [order tools](app/support.py) | [Support checks](scripts/check_llm.py) compare responses with order facts. |
+| G1 and G2 · Concurrency and simulation | [Race tests](tests/test_api.py) and [moving riders](scripts/simulate.py) | See the [simulator profiles and audit queries](TESTING.md). |
+| Bonus · Batching, surge and rate limits | [Dispatch](app/worker.py) and [request limits](app/main.py) | [Route and surge checks](scripts/check_bonus.py) and [HTTP 429 results](TESTING.md). |
 
 ## Hosted challenge demo
 
-[Open the dashboard](https://tomato-live-murex.vercel.app/dashboard) � [Swagger](https://tomato-live-murex.vercel.app/docs) � [Health](https://tomato-live-murex.vercel.app/health)
+The public dashboard provisions a synthetic customer, a restaurant and five riders. The [admin view](https://tomato-live-murex.vercel.app/dashboard?admin) requires an admin JWT.
 
-Open the dashboard without credentials and click **Run demo**. Each page load creates a fresh synthetic customer, restaurant and five riders. Keep the tab visible. Watch the order progress through payment, assignment, pickup and delivery. Ask about the selected order or use the manual step controls. The [admin view](https://tomato-live-murex.vercel.app/dashboard?admin) requires an admin JWT.
-
-Use https://tomato-live-murex.vercel.app as the API base. This deployment uses Vercel Hobby, Vercel Queues, Neon Free with PostGIS and an embedded Qwen2.5-0.5B-Instruct LLM with a Naive Bayes fallback. It accepts only synthetic data. The contest webhook secret is intentionally known to evaluators. Do not send real transactions. Private local studio routes stay disabled.
+Use https://tomato-live-murex.vercel.app as the API base. FastAPI runs on Vercel Hobby with Vercel Queues for dispatch, Neon Free PostgreSQL with PostGIS for location queries and an embedded Qwen2.5-0.5B-Instruct LLM with a Naive Bayes fallback. It accepts only synthetic data. The contest webhook secret is intentionally known to evaluators. Do not send real transactions. Private local studio routes stay disabled.
 
 For a new deployment connect a dedicated Neon database as DATABASE_URL, set JWT_SECRET and WEBHOOK_SECRET as sensitive production variables and deploy the repository root with the Vercel CLI. The public simulation and evaluation flags in vercel.json are for this challenge only. Remove them for any non-contest deployment. The Python manifest includes the queue subscriber. Set BASE_URL, WEBHOOK_SECRET and EXPECT_AI_MODE=qwen in a trusted shell to run python -m scripts.preflight. Run python -m scripts.check_stream with CHECK_TIMEOUT=1 to verify expiry and tracking. Do not point pytest at the live database.
 
@@ -97,7 +123,7 @@ curl -N -H "Authorization: Bearer CUSTOMER_TOKEN" http://localhost:8000/api/orde
 See the [Docker verification report and deployment checklist](PREDEPLOY.md) for measured results and provider settings.
 
 - M1–M6 implemented with JWT ownership checks, transactional order lifecycle, location indexing, worker dispatch, SSE and payment validation. All HTTP errors use an error envelope. Inspect /openapi.json for request schemas.
-- M7 supports a model-selected read-only tool via AI_PROVIDER=openai or AI_PROVIDER=ollama. Auto mode without a configured model uses local intent rules. Provider errors fall back to local tools. Only question text is sent to the model. Do not put sensitive data in it.
+- M7 uses embedded Qwen on Vercel with a local classifier fallback. Other deployments can select a read-only tool via AI_PROVIDER=openai or AI_PROVIDER=ollama. Auto mode without a configured model uses local intent rules. Provider errors fall back to local tools. Only question text is sent to the model. Do not put sensitive data in it.
 - Both simulator profiles and parallel integration tests are included. Bonus features include grouped pickup routes, backlog-based radius expansion and PostgreSQL fixed-window rate limits.
-- Deploy the image as an always-on HTTPS web service and a continuous worker against one durable database. Set env vars in the host's secret store. Configure a reverse proxy to forward Authorization, disable SSE buffering and allow long connections. Review logs for worker errors and queue age. Restrict the admin token, disable evaluation outside the contest and rotate all demo credentials afterwards.
+- For self-hosting with Docker, deploy the image as an always-on HTTPS web service and a continuous worker against one durable database. Set env vars in the host's secret store. Configure a reverse proxy to forward Authorization, disable SSE buffering and allow long connections. Review logs for worker errors and queue age. Restrict the admin token, disable evaluation outside the contest and rotate all demo credentials afterwards.
 - Before submission verify the public URL in incognito, required tool names and any additional payload examples from the participant dashboard. Keep the service online through 31 January. Push only reviewed source and genuine commits to a qualifying public repo. The hosted demo uses a separate synthetic database.
