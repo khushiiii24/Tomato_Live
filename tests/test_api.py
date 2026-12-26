@@ -1,6 +1,9 @@
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 
@@ -81,6 +84,87 @@ def sql(query, *params):
         c.execute(query, params)
         if c.description:
             return c.fetchall()
+
+
+def test_invalid_credentials_cannot_read_order(setup):
+    order = create(1)
+    expired = jwt.encode(
+        {"sub": buyer["id"], "role": "customer", "exp": 1},
+        os.environ["JWT_SECRET"],
+        algorithm="HS256",
+    )
+    for value in (expired, "malformed"):
+        call({"token": value}, "orders/" + order["id"], code=401)
+
+
+def test_restaurant_cannot_modify_another_shops_order(setup):
+    order = create(1)
+    assert client.post("/api/payments/webhook", **signed(order)).status_code == 200
+    foreign = client.post(
+        "/api/eval/actors",
+        json={"riders": 1, "restaurants": 1, "customers": 1,
+              "near": {"lat": 12, "lng": 77}},
+    ).json()["restaurants"][0]
+    for state in ("ACCEPTED", "CANCELLED"):
+        status(order, state, foreign, 403)
+    assert status(order, "ACCEPTED")["status"] == "ACCEPTED"
+
+
+def test_concurrent_webhook_replay(setup):
+    order = create(1)
+    payload = signed(order)
+    start = Barrier(4, timeout=10)
+
+    def deliver():
+        start.wait()
+        return client.post("/api/payments/webhook", **payload).status_code
+
+    with ThreadPoolExecutor(4) as pool:
+        attempts = [pool.submit(deliver) for _ in range(4)]
+        assert sorted(f.result() for f in attempts) == [200, 409, 409, 409]
+    assert len(sql("SELECT id FROM payments WHERE oid=%s", order["id"])) == 1
+    # Creation and payment each emit one event, regardless of replay count.
+    assert len(sql("SELECT id FROM events WHERE oid=%s", order["id"])) == 2
+    status(order, "ACCEPTED")
+
+
+def test_cancellation_racing_acceptance_releases_capacity(setup):
+    order = ready(1)
+    worker.tick()
+    (rider, offer), = [(r, f) for r in riders for f in offers(r)]
+    start = Barrier(2, timeout=10)
+
+    def claim():
+        start.wait()
+        return client.post(
+            f"/api/riders/{rider['id']}/offers/{offer['offer_id']}/accept",
+            headers={"Authorization": "Bearer " + rider["token"]},
+            json={},
+        )
+
+    with ThreadPoolExecutor(1) as pool:
+        pending = pool.submit(claim)
+        start.wait()
+        status(order, "CANCELLED")
+        assert pending.result().status_code in (200, 409)
+    assert call(buyer, "orders/" + order["id"])["status"] == "CANCELLED"
+    assert not sql("SELECT 1 FROM actors WHERE reserved <> 0 OR active <> 0")
+    assert not sql("SELECT 1 FROM offers WHERE state='pending'")
+
+
+def test_tracking_resume_only_replays_missing_order_events(setup):
+    order = ready(1)
+    oid = order["id"]
+    cursor = sql("SELECT max(id) AS n FROM events WHERE oid=%s", oid)[0]["n"]
+    create(2)  # An unrelated event after the cursor must never enter this stream.
+    status(order, "CANCELLED")
+    response = client.get(
+        f"/api/orders/{oid}/track",
+        headers={"Authorization": "Bearer " + buyer["token"], "Last-Event-ID": str(cursor)},
+    )
+    assert response.status_code == 200
+    data = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")]
+    assert [(event["id"], event["status"]) for event in data] == [(oid, "CANCELLED")]
 
 
 def test_contract(setup, monkeypatch):

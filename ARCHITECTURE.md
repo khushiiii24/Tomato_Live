@@ -46,6 +46,19 @@ PostGIS uses a GiST geography index and ST_DWithin. Native fallback prefilters b
 
 Writes append snapshots to affected active orders while holding order locks. SSE reads persisted event IDs in sequence, polls twice a second without holding a connection between reads, and refreshes snapshots every ten seconds. Last-Event-ID enables replay. Terminal snapshots omit coordinates. ETA uses distance × 1.3 at 20 km/h plus two minutes before pickup. Missing or stale GPS yields no ETA. No traffic feed is assumed.
 
+## Recovery after a dropped connection
+
+A timeout can happen after a database commit. Check the order before repeating a state change.
+
+| Interrupted operation | How to recover |
+| --- | --- |
+| Create order | Retry with the same customer, request body and `Idempotency-Key`. A changed payload with that key returns 409. A new key can create a second order. |
+| Payment callback | Concurrent copies of one valid event produce one payment and one payment update. A 409 alone does not prove payment succeeded. Check the authorized order's `paid` field and reconcile the event ID and amount before taking further action. |
+| Rider accepts while the restaurant cancels | The order lock serializes the changes. Acceptance can succeed first or return 409 after cancellation. Cancellation releases the active slot or pending reservation. Refresh the order before pickup. |
+| Tracking disconnects | Reconnect to `GET /api/orders/{id}/track` with the customer's bearer token and the last processed SSE ID in `Last-Event-ID`. Keep a separate cursor per order. The server replays later events for that order. Without a cursor, or when already caught up, it sends a snapshot. Stop reconnecting after `DELIVERED` or `CANCELLED`. |
+
+The [API integration tests](tests/test_api.py) exercise these cases against a disposable database. They also check that expired credentials and another restaurant's token cannot grant access to protected operations.
+
 ## Limits and trade-offs
 
 - One database simplifies consistency. High subscriber counts will need event fan-out, retention policies for historical coordinates, and fewer per-stream queries. At scale partition events, benchmark spatial queries and add a wake-up channel while keeping replay durable.

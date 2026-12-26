@@ -1,5 +1,11 @@
 # Verification
 
+## Current regression suite
+
+Run `python -m scripts.demo test` with local PostgreSQL tools installed. This creates a temporary cluster with PostGIS disabled and removes it after the run. All 21 tests passed locally. [GitHub Actions](https://github.com/khushiiii24/Tomato_Live/actions/workflows/tests.yml) runs the same suite with PostGIS enabled.
+
+The [API tests](tests/test_api.py) cover expired and malformed credentials, cross-restaurant access, concurrent webhook replay, cancellation during offer acceptance and resuming an order stream. See [recovery after a dropped connection](ARCHITECTURE.md#recovery-after-a-dropped-connection) for expected client behavior. Test counts in the benchmark notes below refer to the runs recorded at the time.
+
 ## Road map and local model regression
 
 The updated suite passed 10 tests, including a check of all three outbound tracks and return endpoints. The real 31-second expiry check rejected late acceptance with 409, reassigned the delivery and completed the SSE stream. The updated 300-order / 100-rider native run delivered all 300 in 127.30 seconds including drain, with a 1.96-second p95 from READY request to acceptance. That load run exercises the API simulator, not concurrent AI inference.
