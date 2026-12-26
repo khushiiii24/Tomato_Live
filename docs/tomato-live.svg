@@ -1,0 +1,36 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 270" role="img" aria-labelledby="title desc">
+  <title id="title">Tomato Live</title>
+  <desc id="desc">Order dispatch and live tracking. A schematic route connects the kitchen to a rider and a customer.</desc>
+  <defs>
+    <pattern id="blocks" width="114" height="74" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
+      <rect x="3" y="3" width="66" height="68" rx="6" fill="#233648"/>
+      <rect x="75" y="3" width="36" height="68" rx="6" fill="#213141"/>
+    </pattern>
+    <linearGradient id="fade"><stop stop-color="#101d2a" offset=".38"/><stop stop-color="#101d2a" stop-opacity="0" offset=".74"/></linearGradient>
+    <clipPath id="frame"><rect width="1120" height="270" rx="22"/></clipPath>
+    <path id="route" d="M610 191l110-49 28 61 123-55-33-73 86-38 30 66 88-39"/>
+  </defs>
+  <g clip-path="url(#frame)" font-family="DejaVu Sans,Arial,sans-serif">
+    <rect width="1120" height="270" fill="#122130"/>
+    <rect width="1120" height="270" fill="url(#blocks)"/>
+    <rect width="1120" height="270" fill="url(#fade)"/>
+    <text x="54" y="60" font-size="15" letter-spacing="3" fill="#72e2bf" font-weight="bold">INDIA AI OPEN   /   BACKEND</text>
+    <text x="49" y="151" font-size="78" font-weight="bold" letter-spacing="-4" fill="#fff">Tomato<tspan fill="#ff7055"> Live</tspan></text>
+    <text x="54" y="205" font-size="24" fill="#d1deea">Order dispatch and live tracking</text>
+    <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <use xlink:href="#route" stroke="#0b1724" stroke-width="14"/>
+      <use xlink:href="#route" stroke="#ff7055" stroke-width="7"/>
+      <path d="M871 148l-33-73 86-38 30 66 88-39" stroke="#101d2a" stroke-width="9" stroke-dasharray="2 14"/>
+    </g>
+    <g stroke="#fff" stroke-width="3">
+      <circle cx="610" cy="191" r="19" fill="#df4128"/>
+      <circle cx="1042" cy="64" r="19" fill="#375076"/>
+      <circle cx="871" cy="148" r="35" fill="#53dfb2" stroke="none" opacity=".2"/>
+      <circle cx="871" cy="148" r="23" fill="#087a60"/>
+    </g>
+    <path d="M861 137l20 10-9 3-4 10zM1032 63l10-9 10 9h-3v10h-14V63zM600 190h20l-3-7h-14zM602 192h16v7h-16z" fill="white"/>
+    <g fill="white" font-size="15" text-anchor="middle" font-weight="bold" letter-spacing="1">
+      <text x="610" y="232">KITCHEN</text><text x="878" y="200">RIDER</text><text x="1042" y="108">DROP-OFF</text>
+    </g>
+  </g>
+</svg>
