@@ -1,0 +1,55 @@
+x-common: &common
+  build:
+    context: .
+    args:
+      PYTHON_IMAGE: ${PYTHON_IMAGE:-python:3.13-slim}
+  restart: unless-stopped
+  env_file: ${TOMATO_ENV_FILE:-.env}
+  environment:
+    DATABASE_URL: postgresql://tomato:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/tomato
+    POSTGIS: "1"
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: ${POSTGIS_IMAGE:-postgis/postgis:16-3.4}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tomato
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: tomato
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tomato -d tomato"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    <<: *common
+    ports: ["127.0.0.1:${TOMATO_PORT:-8000}:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  worker:
+    <<: *common
+    env_file: []
+    environment:
+      DATABASE_URL: postgresql://tomato:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/tomato
+      POSTGIS: "1"
+      POOL_SIZE: ${WORKER_POOL_SIZE:-2}
+      RADIUS_KM: ${RADIUS_KM:-5}
+      SURGE_THRESHOLD: ${SURGE_THRESHOLD:-20}
+      WORKER_HEARTBEAT: /tmp/tomato-worker
+    command: ["python","-m","app.worker"]
+    healthcheck:
+      test: ["CMD","python","-c","import os,time; assert time.time()-os.stat('/tmp/tomato-worker').st_mtime < 30"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+volumes:
+  data:
