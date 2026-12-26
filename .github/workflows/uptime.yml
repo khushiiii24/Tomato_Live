@@ -1,0 +1,60 @@
+name: Tomato Live uptime
+
+on:
+  schedule:
+    - cron: '17 * 26-31 12 *'
+    - cron: '17 * * 1 *'
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: [.github/workflows/uptime.yml]
+
+permissions: {}
+
+jobs:
+  health:
+    if: github.repository == 'khushiiii24/Tomato_Live' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check dashboard and database through 31 January IST
+        shell: python
+        run: |
+          import json
+          import time
+          from datetime import datetime
+          from urllib.request import Request, urlopen
+          from zoneinfo import ZoneInfo
+
+          base = "https://tomato-live-murex.vercel.app"
+          india = ZoneInfo("Asia/Kolkata")
+          end = datetime(2027, 2, 1, tzinfo=india)
+
+          def check(path):
+              request = Request(base + path, headers={"Cache-Control": "no-cache"})
+              with urlopen(request, timeout=25) as response:
+                  if response.status != 200 or response.url != request.full_url:
+                      raise ValueError("Unexpected response or redirect")
+                  body = response.read(32768).decode()
+              if path == "/health":
+                  data = json.loads(body)
+                  if data.get("service") != "Tomato Live" or not isinstance(data.get("queue"), int):
+                      raise ValueError("Unexpected health response")
+              elif "Tomato Live" not in body or "/dashboard/studio.js" not in body:
+                  raise ValueError("Dashboard shell missing")
+
+          for path in ("/health", "/dashboard"):
+              for attempt in range(3):
+                  if datetime.now(india) >= end:
+                      print("Monitoring period complete. No further requests.")
+                      raise SystemExit(0)
+                  try:
+                      check(path)
+                  except (OSError, ValueError, AttributeError) as error:
+                      print(f"{path} attempt {attempt + 1}: {error}", flush=True)
+                      if attempt == 2:
+                          raise SystemExit(f"Check failed three times: {base}{path}")
+                      time.sleep(15)
+                  else:
+                      print(f"OK {path}")
+                      break
