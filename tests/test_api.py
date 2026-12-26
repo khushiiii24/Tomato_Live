@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 import jwt
+import psycopg2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -84,6 +85,23 @@ def sql(query, *params):
         c.execute(query, params)
         if c.description:
             return c.fetchall()
+
+
+def test_first_request_after_idle_connections_expire(setup):
+    # Stop only this disposable fixture's own sessions from the server side.
+    connections = [db.pool.getconn() for _ in range(db.size)]
+    try:
+        with psycopg2.connect(os.environ["TEST_DATABASE_URL"]) as control:
+            with control.cursor() as cur:
+                for conn in connections:
+                    conn.last_used -= 120
+                    cur.execute("SELECT pg_terminate_backend(%s, 5000)", (conn.get_backend_pid(),))
+                    assert cur.fetchone()[0]
+    finally:
+        for conn in connections:
+            db.pool.putconn(conn)
+    assert client.get("/health").status_code == 200
+    assert create(1)["status"] == "PLACED"
 
 
 def test_invalid_credentials_cannot_read_order(setup):

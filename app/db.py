@@ -1,9 +1,12 @@
 import os
 import secrets
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from psycopg2 import InterfaceError, OperationalError
+from psycopg2.extensions import connection
 from psycopg2.extras import RealDictCursor
 from psycopg2.pool import ThreadedConnectionPool
 
@@ -13,18 +16,42 @@ slots = threading.BoundedSemaphore(size)
 geo = os.getenv("POSTGIS", "0") == "1"
 
 
+class PooledConnection(connection):
+    last_used = float("-inf")
+
+
 def uid():
     return secrets.token_hex(16)
+
+
+def _checkout():
+    # A suspended function can resume with every pooled socket stale.
+    # Probe only idle connections, before any application SQL can run.
+    for attempt in range(size + 1):
+        conn = pool.getconn()
+        try:
+            if conn.closed or time.monotonic() - conn.last_used >= 60:
+                with conn.cursor() as probe:
+                    probe.execute("SELECT 1")
+            return conn
+        except (InterfaceError, OperationalError):
+            pool.putconn(conn, close=True)
+            if attempt == size:
+                raise
+        except Exception:
+            pool.putconn(conn, close=True)
+            raise
 
 
 @contextmanager
 def transaction():
     with slots:
-        conn = pool.getconn()
+        conn = _checkout()
         try:
             with conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
                 yield cur
         finally:
+            conn.last_used = time.monotonic()
             pool.putconn(conn)
 
 
@@ -35,7 +62,9 @@ def one(c, sql, *args):
 
 def init():
     global pool
-    pool = ThreadedConnectionPool(size, size, os.environ["DATABASE_URL"])
+    pool = ThreadedConnectionPool(
+        size, size, os.environ["DATABASE_URL"], connection_factory=PooledConnection
+    )
     with transaction() as c:
         # Even CREATE INDEX IF NOT EXISTS can take a conflicting table lock.
         # Skip DDL on cold starts once the deployed schema version is installed.

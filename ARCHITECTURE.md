@@ -48,6 +48,8 @@ Writes append snapshots to affected active orders while holding order locks. SSE
 
 ## Recovery after a dropped connection
 
+Before handing a connection to application code, the pool probes new connections and connections idle for at least 60 seconds. It discards broken sockets and tries up to one full pool plus a replacement. A database outage can still fail a request. The pool never retries application SQL.
+
 A timeout can happen after a database commit. Check the order before repeating a state change.
 
 | Interrupted operation | How to recover |
