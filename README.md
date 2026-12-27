@@ -287,3 +287,5 @@ For Docker hosting, run the API and worker continuously against the same databas
 ---
 
 [Architecture](ARCHITECTURE.md) · [Verification report](TESTING.md) · [AI usage log](AI_USAGE.md) · [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · [OSRM](https://project-osrm.org/) · [Leaflet license](app/leaflet-LICENSE.txt)
+
+Code Owner - [Khushiiii24](https://github.com/khushiiii24)
